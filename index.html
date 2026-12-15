@@ -1,0 +1,395 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>巡檢清點</title>
+<meta name="robots" content="noindex,nofollow">
+<meta name="theme-color" content="#1f3a5f">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="巡檢清點">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;font-family:"Microsoft JhengHei","PingFang TC",sans-serif;font-size:16px;color:#1c2430;background:#eef1f5;overscroll-behavior:none}
+body{display:flex;flex-direction:column}
+header{background:#1f3a5f;color:#fff;padding:8px 10px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+header b{font-size:17px}
+header select,header button{font-size:15px;padding:6px 8px;border-radius:6px;border:0}
+header .sp{flex:1}
+#who{background:#35557f;color:#fff}
+nav{display:flex;background:#fff;border-bottom:1px solid #ccd}
+nav button{flex:1;padding:10px;font-size:16px;border:0;background:none;border-bottom:3px solid transparent}
+nav button.on{border-color:#1f3a5f;font-weight:bold;color:#1f3a5f}
+main{flex:1;position:relative;overflow:hidden}
+.view{position:absolute;inset:0;display:none}
+.view.on{display:flex}
+#mapview{flex-direction:column}
+#bar{padding:6px 8px;background:#fff;border-bottom:1px solid #ccd;display:flex;gap:6px;align-items:center;overflow-x:auto;white-space:nowrap}
+#bar button{font-size:14px;padding:6px 10px;border-radius:16px;border:1px solid #9ab;background:#fff}
+#bar button.on{background:#1f3a5f;color:#fff}
+#bar button.warn{background:#d9480f;color:#fff;border-color:#d9480f}
+#stage{flex:1;position:relative;overflow:hidden;background:#fff;touch-action:none}
+#inner{position:absolute;left:0;top:0;transform-origin:0 0}
+#inner img{position:absolute;left:0;top:0;width:100%;height:100%;opacity:.55;pointer-events:none;user-select:none}
+#inner svg{position:absolute;left:0;top:0;width:100%;height:100%}
+#prog{position:absolute;right:8px;top:8px;background:rgba(255,255,255,.92);padding:4px 10px;border-radius:14px;font-size:14px;border:1px solid #ccd}
+#legend{position:absolute;left:8px;bottom:8px;background:rgba(255,255,255,.92);padding:4px 8px;border-radius:8px;font-size:13px;border:1px solid #ccd}
+#legend i{display:inline-block;width:11px;height:11px;border-radius:50%;margin:0 3px 0 8px;vertical-align:-1px}
+#types{position:absolute;left:0;top:0;bottom:0;width:min(330px,88%);background:#fff;box-shadow:2px 0 10px rgba(0,0,0,.25);overflow:auto;display:none;z-index:5}
+#types.on{display:block}
+#types h3{margin:0;padding:10px;background:#f3f5f8;font-size:15px;position:sticky;top:0}
+#types .row{display:flex;align-items:center;gap:8px;padding:9px 10px;border-bottom:1px solid #eee}
+#types .row.sel{background:#e3edf9}
+#types .row span{flex:1}
+#types .row small{color:#567}
+#sheet{position:absolute;left:0;right:0;bottom:0;background:#fff;box-shadow:0 -3px 14px rgba(0,0,0,.3);border-radius:14px 14px 0 0;padding:12px;display:none;z-index:6;max-height:78%;overflow:auto}
+#sheet.on{display:block}
+#sheet h2{margin:0 0 2px;font-size:19px}
+#sheet .id{color:#567;font-size:13px}
+#sheet .spec{margin:6px 0;font-size:14px;color:#345}
+.sbtn{display:flex;gap:8px;margin:8px 0}
+.sbtn button{flex:1;padding:14px 4px;font-size:17px;border-radius:10px;border:2px solid #9ab;background:#fff}
+.sbtn .ok.on{background:#2b8a3e;color:#fff;border-color:#2b8a3e}
+.sbtn .ms.on{background:#c92a2a;color:#fff;border-color:#c92a2a}
+.sbtn .is.on{background:#e67700;color:#fff;border-color:#e67700}
+#sheet textarea{width:100%;font-size:16px;padding:8px;border-radius:8px;border:1px solid #9ab;font-family:inherit}
+#photos{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}
+#photos div{position:relative}
+#photos img{height:84px;border-radius:6px;border:1px solid #ccd}
+#photos b{position:absolute;right:-4px;top:-4px;background:#c92a2a;color:#fff;border-radius:50%;width:22px;height:22px;text-align:center;line-height:22px;font-size:13px}
+.row2{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.btn{padding:10px 14px;font-size:15px;border-radius:8px;border:1px solid #9ab;background:#fff;display:inline-block}
+.btn.pri{background:#1f3a5f;color:#fff;border-color:#1f3a5f}
+#stamp{font-size:13px;color:#567;margin-top:6px}
+#sumview{flex-direction:column;overflow:auto;padding:10px}
+table{border-collapse:collapse;width:100%;background:#fff;font-size:14px}
+th,td{border:1px solid #ccd;padding:6px 5px;text-align:center}
+th{background:#f3f5f8;position:sticky;top:0}
+td.l{text-align:left}
+td.bad{color:#c92a2a;font-weight:bold}
+td.good{color:#2b8a3e;font-weight:bold}
+.tools{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
+#dlg{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;align-items:center;justify-content:center;z-index:20}
+#dlg.on{display:flex}
+#dlg .box{background:#fff;border-radius:12px;padding:16px;width:min(420px,92%);max-height:86%;overflow:auto}
+#dlg h3{margin:0 0 10px;font-size:18px}
+#dlg input{width:100%;font-size:17px;padding:9px;border-radius:8px;border:1px solid #9ab;margin-bottom:10px}
+#dlg .opts button{display:block;width:100%;text-align:left;padding:10px;font-size:16px;margin-bottom:5px;border-radius:8px;border:1px solid #ccd;background:#fff}
+#dlg .acts{display:flex;gap:8px;justify-content:flex-end;margin-top:8px}
+.gl{stroke:#f08c00;opacity:.6}
+.gt{fill:#d9480f;font-weight:bold;paint-order:stroke;stroke:#fff;stroke-width:.25em}
+.note{font-size:13px;color:#567;margin:4px 0 10px}
+</style>
+</head>
+<body>
+<header>
+  <b id="ttl">巡檢清點</b>
+  <select id="floorSel"></select>
+  <span class="sp"></span>
+  <button id="cloud"></button>
+  <button id="who"></button>
+</header>
+<nav><button id="tabMap" class="on">圖面清點</button><button id="tabSum">數量表／匯出</button></nav>
+<main>
+  <div id="mapview" class="view on">
+    <div id="bar">
+      <select id="sysSel" style="font-size:14px;padding:6px 8px;border-radius:16px;border:1px solid #9ab"></select>
+      <button id="btnTypes">☰ 裝置種類</button>
+      <button id="btnZone">▦ 分區點選</button>
+      <button id="btnAll" class="on">全部顯示</button>
+      <button id="btnTodo">只看未清點</button>
+      <button id="btnAdd">＋圖面沒有的裝置</button>
+      <button id="btnFit">回到全圖</button>
+    </div>
+    <div id="stage">
+      <div id="inner"><img id="bg" alt=""><svg id="svg"></svg></div>
+      <div id="prog"></div>
+      <div id="legend"><i style="background:#fff;border:2px solid #1c7ed6"></i>未清點(消防)<i style="background:#fff;border:2px solid #0b7285"></i>未清點(電力)<i style="background:#fff;border:2px solid #5f3dc4"></i>未清點(弱電)<i style="background:#fff;border:2px solid #5c940d"></i>未清點(排水)<i style="background:#2b8a3e"></i>有<i style="background:#c92a2a"></i>缺少<i style="background:#e67700"></i>異常<i style="background:#7048e8"></i>現場新增</div>
+      <div id="types"></div>
+      <div id="sheet"></div>
+    </div>
+  </div>
+  <div id="sumview" class="view">
+    <div class="tools">
+      <button class="btn pri" id="expSum">匯出數量表（Excel 可開）</button>
+      <button class="btn pri" id="expList">匯出設備清單（Excel 可開）</button>
+    </div>
+    <div class="tools">
+      <div class="note" id="offline"></div>
+      <button class="btn" id="expBak">匯出本機清點紀錄（給彙整的人）</button>
+      <label class="btn">匯入別人的清點紀錄<input type="file" id="impBak" accept=".json" hidden></label>
+    </div>
+    <div class="note" id="syncInfo"></div>
+    <div class="note">有網路時會自動上傳並取得同事的清點結果；同一個裝置以最後清點的為準。匯出的檔案是額外備份。</div>
+    <div id="sumtable"></div>
+  </div>
+</main>
+<div id="dlg"><div class="box" id="dlgBox"></div></div>
+<script>
+"use strict";
+const $=id=>document.getElementById(id);
+// 雲端後台網址（Apps Script 部署後貼在引號內；沒有通行碼拿不到任何資料）
+const API_URL="";
+const API=API_URL;
+let FLOORS=[];
+let F=null, REC={}, EXTRA=[], PH={}, cur=null, only=null, todoOnly=false, adding=false, zoneMode=false, zsel=null, sysOnly=null;
+let s=1,sfit=1,tx=0,ty=0,baseW=0,baseH=0;
+const ST={ok:"有",missing:"缺少",issue:"異常"};
+const COL={ok:"#2b8a3e",missing:"#c92a2a",issue:"#e67700"};
+const SYSCOL={"消防":"#1c7ed6","電力":"#0b7285","弱電":"#5f3dc4","給水":"#1098ad","排水":"#5c940d"};
+
+/* ---------- 資料庫（存在這支手機裡） ---------- */
+let db;const RAW={rec:{},extra:{},pic:{}};  // 含已刪除的（同步要用）；REC／EXTRA／PH 只放有效的
+function openDB(){return new Promise((res,rej)=>{const r=indexedDB.open("patrol-inspect",1);
+  r.onupgradeneeded=()=>{const d=r.result;for(const k of ["rec","extra","pic","kv"])d.createObjectStore(k,{keyPath:"id"})};
+  r.onsuccess=()=>{db=r.result;res()};r.onerror=()=>rej(r.error)});}
+function all(store){return new Promise((res,rej)=>{const q=db.transaction(store).objectStore(store).getAll();q.onsuccess=()=>res(q.result);q.onerror=()=>rej(q.error)})}
+function get(store,k){return new Promise((res,rej)=>{const q=db.transaction(store).objectStore(store).get(k);q.onsuccess=()=>res(q.result);q.onerror=()=>rej(q.error)})}
+function putAll(store,list){return new Promise((res,rej)=>{const t=db.transaction(store,"readwrite");for(const v of list)t.objectStore(store).put(v);t.oncomplete=res;t.onerror=t.onabort=()=>{dlg({title:"⚠ 手機空間不足，剛才的紀錄沒有存成功。請清出空間後重做。",noOk:true});rej(t.error)}})}
+const put=(store,v)=>putAll(store,[v]);
+function esc(v){return String(v==null?"":v).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]))}
+function index(kind,o){RAW[kind][o.id]=o;
+  if(kind==="rec"){if(o.del)delete REC[o.id];else REC[o.id]=o}
+  else if(kind==="extra"){EXTRA=EXTRA.filter(x=>x.id!==o.id);if(!o.del){EXTRA.push(o);addType(o)}}
+  else{const l=((PH[o.dev]||{}).list||[]).filter(x=>x.id!==o.id);if(!o.del)l.push(o);l.sort((a,b)=>a.time<b.time?-1:1);if(l.length)PH[o.dev]={list:l};else delete PH[o.dev]}}
+function addType(d){const f=FLOORS.find(x=>x.key===d.floor);if(f&&d.ty&&!f.types.find(t=>t.code===d.ty.code))f.types.push(Object.assign({},d.ty,{name:esc(d.ty.name),spec:"",qty:0,custom:true,cat:"現場新增"}))}
+// 本機有改動一律走這裡：標記待上傳，u 一定比上一版大（避免手機時鐘不準）
+async function storeAll(kind,list){for(const o of list){const prev=RAW[kind][o.id];o.u=Math.max(Date.now(),((prev&&prev.u)||0)+1);o._d=1}
+  await putAll(kind,list);for(const o of list)index(kind,o);Sync.soon()}
+const store=(kind,o)=>storeAll(kind,[o]);
+
+function dlg(o){return new Promise(res=>{let h='<h3>'+o.title+'</h3>';
+  if(o.opts)h+='<div class="opts">'+o.opts.map((t,i)=>'<button data-i="'+i+'">'+t+'</button>').join("")+'</div>';
+  if(o.input!=null)h+='<input id="dlgIn" value="'+String(o.input).replace(/"/g,"&quot;")+'" placeholder="'+(o.ph||"")+'">';
+  h+='<div class="acts"><button class="btn" id="dlgNo">取消</button>'+(o.noOk?'':'<button class="btn pri" id="dlgOk">'+(o.ok||"確定")+'</button>')+'</div>';
+  $("dlgBox").innerHTML=h;$("dlg").classList.add("on");const done=v=>{$("dlg").classList.remove("on");res(v)};
+  $("dlgNo").onclick=()=>done(null);if(!o.noOk)$("dlgOk").onclick=()=>done(o.input!=null?{text:$("dlgIn").value.trim()}:true);
+  $("dlgBox").querySelectorAll(".opts button").forEach(b=>b.onclick=()=>done({index:+b.dataset.i}));if(o.input!=null)$("dlgIn").focus()})}
+function sure(msg){return dlg({title:msg})}
+function who(){return localStorage.getItem("who")||""}
+async function askWho(){const a=await dlg({title:"請輸入清點人姓名（會記在每一筆清點紀錄上）",input:who(),ph:"姓名"});if(a&&a.text){localStorage.setItem("who",a.text)}$("who").textContent="清點人："+(who()||"未設定")}
+function now(){const d=new Date(),p=n=>String(n).padStart(2,"0");return d.getFullYear()+"-"+p(d.getMonth()+1)+"-"+p(d.getDate())+" "+p(d.getHours())+":"+p(d.getMinutes())+":"+p(d.getSeconds())}
+function typeOf(c){return F.types.find(t=>t.code===c)}
+function devs(){return F.devices.concat(EXTRA.filter(e=>e.floor===F.key))}
+
+/* ---------- 分區（柱位與柱位之間） ---------- */
+function seg(arr,p){let i=0;while(i<arr.length&&p>arr[i].p)i++;return i}
+function segName(arr,i){return i===0?arr[0].n+"外側":i===arr.length?arr[i-1].n+"外側":arr[i-1].n+"~"+arr[i].n}
+function rowsAt(x){const g=F.grid;return(g.ysW&&x<g.split)?g.ysW:g.ys}
+function zoneAt(x,y){const g=F.grid;if(!g)return null;const ys=rowsAt(x);const i=seg(g.xs,x),j=seg(ys,y);return{i:i,j:j,west:ys!==g.ys,name:segName(g.xs,i)+"／"+segName(ys,j)}}
+function zoneOf(d){const z=zoneAt(d.x,d.y);return z?z.name:""}
+function zoneRect(z){const g=F.grid,ys=z.west?g.ysW:g.ys;return{x0:z.i?g.xs[z.i-1].p:0,x1:z.i<g.xs.length?g.xs[z.i].p:1,y0:z.j?ys[z.j-1].p:0,y1:z.j<ys.length?ys[z.j].p:1}}
+function gridSvg(){const g=F.grid;if(!g)return"";let h="";const fs=(12/s).toFixed(2);
+  if(zsel){const r=zoneRect(zsel);h+='<rect x="'+r.x0*baseW+'" y="'+r.y0*baseH+'" width="'+(r.x1-r.x0)*baseW+'" height="'+(r.y1-r.y0)*baseH+'" fill="#ffd43b" fill-opacity=".28" stroke="#e67700"/>'}
+  for(const l of g.xs){const x=l.p*baseW;h+='<line x1="'+x+'" y1="0" x2="'+x+'" y2="'+baseH+'" class="gl"/><text class="gt" x="'+x+'" y="'+(g.ys[0].p*baseH*0.55)+'" font-size="'+fs+'" text-anchor="middle">'+l.n+'</text>'}
+  const sp=(g.ysW?g.split:0)*baseW;
+  for(const l of g.ys){const y=l.p*baseH;h+='<line x1="'+sp+'" y1="'+y+'" x2="'+baseW+'" y2="'+y+'" class="gl"/><text class="gt" x="'+(baseW*0.996)+'" y="'+y+'" font-size="'+fs+'" text-anchor="end" dominant-baseline="middle">'+l.n+'</text>'}
+  for(const l of (g.ysW||[])){const y=l.p*baseH;h+='<line x1="0" y1="'+y+'" x2="'+sp+'" y2="'+y+'" class="gl"/><text class="gt" x="'+(baseW*0.004)+'" y="'+y+'" font-size="'+fs+'" text-anchor="start" dominant-baseline="middle">'+l.n+'</text>'}
+  return h}
+function inZone(d){return !zsel||zoneOf(d)===zsel.name}
+function openZone(){cur=null;const ds=devs().filter(d=>zoneOf(d)===zsel.name);const by={};for(const d of ds){(by[d.t]=by[d.t]||[]).push(d)}
+  const done=ds.filter(d=>REC[d.id]&&REC[d.id].status).length;
+  let h='<div class="row2"><div style="flex:1"><h2>分區 '+zsel.name+'</h2><div class="id">柱位 '+zsel.name.replace("／"," 與 ")+' 之間　已清點 '+done+' / '+ds.length+'</div></div><button class="btn" id="zClose">收起</button></div>';
+  if(!ds.length)h+='<div class="spec">這一區圖面上沒有裝置。現場有的話，請按上方「＋圖面沒有的裝置」。</div>';
+  else{h+='<div class="row2" style="margin:8px 0"><button class="btn pri" id="zAll">本區未清點的全部標「有」</button>'+(only?'<button class="btn" id="zShow">顯示本區全部種類</button>':'')+'</div><table>';
+    for(const t of F.types){const a=by[t.code];if(!a)continue;const dn=a.filter(d=>REC[d.id]&&REC[d.id].status).length;
+      h+='<tr'+(only===t.code?' style="background:#e3edf9"':'')+'><td class="l" data-c="'+t.code+'">'+t.name+'</td><td>'+dn+' / '+a.length+'</td><td><button class="btn" style="padding:5px 9px" data-b="'+t.code+'">全標有</button></td></tr>'}
+    h+='</table><div class="note">點裝置名稱＝圖上只留這一種；點圖上的圓點可逐個清點。</div>'}
+  const sh=$("sheet");sh.innerHTML=h;sh.classList.add("on");
+  $("zClose").onclick=()=>sh.classList.remove("on");
+  if($("zAll"))$("zAll").onclick=()=>bulk(ds,"全部裝置");if($("zShow"))$("zShow").onclick=()=>{setOnly(null);openZone()};
+  sh.querySelectorAll("td[data-c]").forEach(c=>c.onclick=()=>{setOnly(only===c.dataset.c?null:c.dataset.c);openZone()});
+  sh.querySelectorAll("button[data-b]").forEach(b=>b.onclick=()=>bulk(by[b.dataset.b],typeOf(b.dataset.b).name));draw()}
+async function bulk(list,label){const todo=list.filter(d=>!(REC[d.id]&&REC[d.id].status));
+  if(!todo.length){await dlg({title:"這些裝置都已經清點過了。",noOk:true});return}
+  if(!await sure("把分區 "+zsel.name+" 的「"+label+"」未清點共 "+todo.length+" 個，全部標為「有」？"))return;if(!who())await askWho();
+  const t=now();await storeAll("rec",todo.map(d=>{const o=REC[d.id]||{};return{id:d.id,floor:F.key,status:"ok",note:o.note||"",time:t,by:who(),bulk:true,hist:((RAW.rec[d.id]||{}).hist||[]).concat([{status:"ok",time:t,by:who(),bulk:true}])}}));openZone()}
+function setOnly(c){only=c;$("btnAll").classList.toggle("on",!only);$("btnTypes").textContent=only?("☰ "+typeOf(only).name):"☰ 裝置種類"}
+function setZoneMode(v){zoneMode=v;if(!v)zsel=null;$("btnZone").classList.toggle("on",v);$("btnZone").textContent=v?"▦ 分區點選中（再按結束）":"▦ 分區點選";$("sheet").classList.remove("on");cur=null;draw()}
+
+/* ---------- 圖面 ---------- */
+function layout(){const st=$("stage");baseW=st.clientWidth;baseH=baseW*F.ratio;$("inner").style.width=baseW+"px";$("inner").style.height=baseH+"px";
+  $("svg").setAttribute("viewBox","0 0 "+baseW+" "+baseH);}
+function fit(){const st=$("stage");s=Math.min(1,st.clientHeight/baseH);sfit=s;tx=(st.clientWidth-baseW*s)/2;ty=Math.max(0,(st.clientHeight-baseH*s)/2);apply()}
+function apply(){$("inner").style.transform="translate("+tx+"px,"+ty+"px) scale("+s+")";const r=radius();document.querySelectorAll("#svg circle").forEach(c=>{c.setAttribute("r",r);c.setAttribute("stroke-width",r*0.35)});const fs=(12/s).toFixed(2);document.querySelectorAll("#svg text").forEach(t=>t.setAttribute("font-size",fs));restyle()}
+function restyle(){document.querySelectorAll("#svg .gl").forEach(l=>{l.style.strokeWidth=1/s;l.style.strokeDasharray=(5/s)+" "+(4/s)});const r=document.querySelector("#svg rect");if(r)r.style.strokeWidth=2.5/s}
+function radius(){const px=Math.max(2.6,Math.min(11,2.6*Math.pow(s/sfit,0.5)));return px/s}
+function sysOf(d){return d.s||((typeOf(d.t)||{}).sys)||""}
+function visible(d){if(sysOnly&&sysOf(d)!==sysOnly)return false;if(!inZone(d))return false;if(only&&d.t!==only)return false;if(todoOnly&&REC[d.id]&&REC[d.id].status)return false;return true}
+function draw(){const r=radius();let h=gridSvg();
+  for(const d of devs()){if(!visible(d))continue;const rec=REC[d.id];const st=rec&&rec.status;
+    const fill=st?COL[st]:(d.extra?"#7048e8":"#fff");const stroke=d.extra?"#7048e8":(st?COL[st]:(SYSCOL[sysOf(d)]||"#1c7ed6"));
+    h+='<circle cx="'+(d.x*baseW).toFixed(1)+'" cy="'+(d.y*baseH).toFixed(1)+'" r="'+r+'" fill="'+fill+'" stroke="'+stroke+'" stroke-width="'+(r*0.35)+'"'+(cur&&cur.id===d.id?' style="stroke:#000"':'')+'/>';}
+  $("svg").innerHTML=h;restyle();progress();}
+function progress(){const ds=F.devices.filter(d=>!sysOnly||sysOf(d)===sysOnly);const done=ds.filter(d=>REC[d.id]&&REC[d.id].status).length;$("prog").textContent=(sysOnly||"全部")+"　已清點 "+done+" / "+ds.length}
+
+/* 拖曳、縮放、點選 */
+const pts=new Map();let moved=0,pinch0=null;
+const stage=$("stage");
+stage.addEventListener("pointerdown",e=>{if(e.target.closest("#sheet,#types,#prog"))return;stage.setPointerCapture(e.pointerId);pts.set(e.pointerId,{x:e.clientX,y:e.clientY});moved=0;
+  if(pts.size===2){const a=[...pts.values()];pinch0={d:Math.hypot(a[0].x-a[1].x,a[0].y-a[1].y),s:s}}});
+stage.addEventListener("pointermove",e=>{const p=pts.get(e.pointerId);if(!p)return;const dx=e.clientX-p.x,dy=e.clientY-p.y;
+  if(pts.size===1){tx+=dx;ty+=dy;moved+=Math.abs(dx)+Math.abs(dy);p.x=e.clientX;p.y=e.clientY;apply()}
+  else if(pts.size===2&&pinch0){p.x=e.clientX;p.y=e.clientY;const a=[...pts.values()];const d=Math.hypot(a[0].x-a[1].x,a[0].y-a[1].y);
+    const rc=stage.getBoundingClientRect();zoomAt((a[0].x+a[1].x)/2-rc.left,(a[0].y+a[1].y)/2-rc.top,pinch0.s*d/pinch0.d);moved=99}});
+function up(e){const p=pts.get(e.pointerId);if(!p)return;const single=pts.size===1;pts.delete(e.pointerId);if(pts.size<2)pinch0=null;
+  if(single&&moved<8&&e.type==="pointerup"){const rc=stage.getBoundingClientRect();tap(e.clientX-rc.left,e.clientY-rc.top)}}
+stage.addEventListener("pointerup",up);stage.addEventListener("pointercancel",up);
+stage.addEventListener("wheel",e=>{if(e.target.closest("#sheet,#types"))return;e.preventDefault();const rc=stage.getBoundingClientRect();zoomAt(e.clientX-rc.left,e.clientY-rc.top,s*(e.deltaY<0?1.25:0.8))},{passive:false});
+function zoomAt(px,py,ns){ns=Math.max(0.3,Math.min(40,ns));tx=px-(px-tx)*ns/s;ty=py-(py-ty)*ns/s;s=ns;apply()}
+function tap(px,py){const mx=(px-tx)/s,my=(py-ty)/s;
+  if(adding){addExtra(mx/baseW,my/baseH);return}
+  let best=null,bd=1e9;for(const d of devs()){if(!visible(d))continue;const dd=Math.hypot(d.x*baseW-mx,d.y*baseH-my);if(dd<bd){bd=dd;best=d}}
+  if(best&&bd*s<26)openSheet(best);else if(zoneMode){const nx=mx/baseW,ny=my/baseH;if(nx<0||nx>1||ny<0||ny>1)return;zsel=zoneAt(nx,ny);openZone()}else closeSheet()}
+
+/* ---------- 單一裝置清點 ---------- */
+function openSheet(d){cur=d;const t=typeOf(d.t)||{name:d.t,spec:"",cat:""};const r=REC[d.id]||{};$("types").classList.remove("on");
+  let h='<div class="row2"><div style="flex:1"><h2>'+t.name+(d.n?"　"+d.n:"")+(d.extra?"（現場新增）":"")+'</h2><div class="id">'+esc(d.id)+'　'+(t.sys||"")+"／"+t.cat+'　分區 '+zoneOf(d)+'</div></div><button class="btn" id="shClose">關閉</button></div>';
+  h+='<div class="spec">規格：'+(t.spec||"（圖面未註明）")+'</div>';
+  h+='<div class="sbtn"><button class="ok'+(r.status==="ok"?" on":"")+'" data-s="ok">✔ 有</button><button class="ms'+(r.status==="missing"?" on":"")+'" data-s="missing">✘ 缺少</button><button class="is'+(r.status==="issue"?" on":"")+'" data-s="issue">⚠ 異常</button></div>';
+  h+='<textarea id="shNote" rows="2" placeholder="備註（例：位置與圖面不符、型號、損壞情形）">'+(r.note||"").replace(/</g,"&lt;")+'</textarea>';
+  h+='<div id="photos"></div><div class="row2"><label class="btn pri">📷 拍照／選照片<input type="file" id="shPhoto" accept="image/*" capture="environment" hidden></label>';
+  h+='<button class="btn" id="shClear">清除這筆紀錄</button>'+(d.extra?'<button class="btn" id="shDel">刪除這個新增點</button>':'')+'</div>';
+  h+='<div id="stamp">'+(r.time?("最後清點："+esc(r.time)+"　"+esc(r.by)):"尚未清點")+'</div>';
+  const sh=$("sheet");sh.innerHTML=h;sh.classList.add("on");showPhotos();
+  sh.querySelectorAll(".sbtn button").forEach(b=>b.onclick=()=>setStatus(b.dataset.s));
+  $("shClose").onclick=closeSheet;$("shNote").onchange=()=>save({note:$("shNote").value});
+  $("shPhoto").onchange=e=>addPhoto(e.target.files[0]);
+  $("shClear").onclick=async()=>{if(!await sure("確定清除這個裝置的清點紀錄與照片？"))return;await wipe(d);openSheet(d);draw()};
+  if(d.extra)$("shDel").onclick=async()=>{if(!await sure("確定刪除這個現場新增的裝置？"))return;await wipe(d);await store("extra",Object.assign({},d,{del:true,time:now(),by:who()}));closeSheet()};
+  draw();}
+async function wipe(d){if(RAW.rec[d.id])await store("rec",{id:d.id,floor:F.key,del:true,time:now(),by:who(),hist:(RAW.rec[d.id].hist||[]).concat([{status:"清除",time:now(),by:who()}])});
+  for(const p of ((PH[d.id]||{}).list||[]).slice())await delPic(p)}
+async function delPic(p){const o=Object.assign({},p,{del:true});delete o.b;await store("pic",o)}
+function closeSheet(){cur=null;if(zsel){openZone();return}$("sheet").classList.remove("on");draw()}
+async function save(patch){if(!who())await askWho();const d=cur;const r=Object.assign({id:d.id,floor:F.key},REC[d.id]||{},patch,{time:now(),by:who(),hist:((RAW.rec[d.id]||{}).hist||[]).slice()});
+  if(patch.status)r.hist.push({status:patch.status,time:r.time,by:r.by});await store("rec",r);
+  if($("stamp")&&cur&&cur.id===d.id)$("stamp").textContent="最後清點："+r.time+"　"+r.by;}
+async function setStatus(st){const d=cur;await save({status:st,note:$("shNote").value});if(cur===d)openSheet(d)}
+function showPhotos(){const id=cur.id,list=(PH[id]&&PH[id].list)||[];$("photos").innerHTML=list.map((p,i)=>'<div>'+(p.b?'<img src="'+p.b+'">':'<button class="btn" data-g="'+i+'">☁ 載入<br>'+esc(p.by)+'的照片</button>')+'<b data-i="'+i+'">×</b></div>').join("");
+  $("photos").querySelectorAll("b").forEach(b=>b.onclick=async()=>{if(!await sure("刪除這張照片？"))return;await delPic(list[+b.dataset.i]);if(cur&&cur.id===id)showPhotos()});
+  $("photos").querySelectorAll("[data-g]").forEach(g=>g.onclick=async()=>{const p=list[+g.dataset.g];g.textContent="下載中…";const r=p.fid?await call({action:"blob",fid:p.fid}):{};
+    if(r.ok){p.b="data:image/jpeg;base64,"+r.b64;await put("pic",p);if(cur&&cur.id===id)showPhotos()}else g.textContent="下載失敗，再按一次"})}
+function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,8)}
+function addPhoto(file){if(!file)return;const d=cur;const img=new Image();img.onload=async()=>{const m=1280,k=Math.min(1,m/Math.max(img.width,img.height));const c=document.createElement("canvas");c.width=img.width*k;c.height=img.height*k;
+  c.getContext("2d").drawImage(img,0,0,c.width,c.height);const u=c.toDataURL("image/jpeg",0.72);URL.revokeObjectURL(img.src);
+  await store("pic",{id:uid(),dev:d.id,floor:F.key,time:now(),by:who(),b:u});if(cur&&cur.id===d.id)showPhotos()};
+  img.onerror=()=>dlg({title:"這張照片讀不出來，沒有存入。",noOk:true});img.src=URL.createObjectURL(file)}
+
+/* ---------- 現場多出來的裝置 ---------- */
+function setAdding(v){adding=v;$("btnAdd").classList.toggle("warn",v);$("btnAdd").textContent=v?"請點圖上位置（再按一次取消）":"＋圖面沒有的裝置"}
+async function addExtra(x,y){setAdding(false);if(x<0||x>1||y<0||y>1)return;
+  const a=await dlg({title:"這是哪一種裝置？（清單沒有的，在下面打名稱再按確定）",opts:F.types.map(t=>t.name),input:"",ph:"其他裝置名稱"});if(!a||(a.index==null&&!a.text))return;
+  let code,ty=null;if(a.index!=null)code=F.types[a.index].code;else{code="X"+uid().toUpperCase();ty={code:code,name:a.text}}
+  const d={s:(typeOf(code)||{}).sys||"",id:F.key+"-新增-"+uid().toUpperCase(),t:code,x:+x.toFixed(5),y:+y.toFixed(5),extra:true,floor:F.key,time:now(),by:who()};if(ty)d.ty=ty;else if(typeOf(code)&&typeOf(code).custom)d.ty={code:code,name:typeOf(code).name};await store("extra",d);
+  cur=d;await save({status:"ok"});openSheet(d)}
+
+/* ---------- 種類清單 ---------- */
+function stat(){const m={};for(const t of F.types)m[t.code]={ok:0,missing:0,issue:0,extra:0,n:0};
+  for(const d of devs()){const o=m[d.t];if(!o)continue;const st=REC[d.id]&&REC[d.id].status;if(d.extra){o.extra++;continue}o.n++;if(st)o[st]++}return m}
+function drawTypes(){const m=stat();let h='<h3>裝置種類（點一下只看那一種）<button class="btn" style="float:right;padding:3px 10px" id="tyClose">關閉</button></h3>';let cat="";
+  for(const t of F.types){if(sysOnly&&t.sys&&t.sys!==sysOnly)continue;const ck=(t.sys||"")+"／"+t.cat;if(ck!==cat){cat=ck;h+='<div class="row" style="background:#f3f5f8;font-weight:bold">'+cat+'</div>'}const o=m[t.code];const done=o.ok+o.missing+o.issue;
+    h+='<div class="row'+(only===t.code?" sel":"")+'" data-c="'+t.code+'"><span>'+t.name+'</span><small>'+done+' / '+o.n+(o.extra?'　+'+o.extra:'')+'</small></div>'}
+  const el=$("types");el.innerHTML=h;el.querySelectorAll(".row[data-c]").forEach(r=>r.onclick=()=>{setOnly(only===r.dataset.c?null:r.dataset.c);el.classList.remove("on");draw()});
+  $("tyClose").onclick=()=>el.classList.remove("on")}
+
+/* ---------- 數量表與匯出 ---------- */
+function drawSum(){const m=stat();let h='<table><tr><th>系統</th><th>類別</th><th>裝置名稱</th><th>規格</th><th>圖面數量</th><th>有</th><th>缺少</th><th>異常</th><th>未清點</th><th>現場新增</th><th>現況數量</th></tr>';
+  for(const t of F.types){const o=m[t.code];const todo=o.n-o.ok-o.missing-o.issue;const real=o.ok+o.issue+o.extra;
+    if(sysOnly&&t.sys&&t.sys!==sysOnly)continue;h+='<tr><td>'+(t.sys||"")+'</td><td>'+t.cat+'</td><td class="l">'+t.name+'</td><td class="l">'+t.spec+'</td><td>'+o.n+'</td><td class="good">'+o.ok+'</td><td class="'+(o.missing?"bad":"")+'">'+o.missing+'</td><td class="'+(o.issue?"bad":"")+'">'+o.issue+'</td><td>'+todo+'</td><td>'+o.extra+'</td><td><b>'+real+'</b></td></tr>'}
+  $("sumtable").innerHTML=h+'</table><div class="note">現況數量＝有＋異常＋現場新增（未清點的不算）。圖面來源：'+F.source+'</div>'}
+function csv(rows){return "﻿"+rows.map(r=>r.map(v=>'"'+String(v==null?"":v).replace(/"/g,'""')+'"').join(",")).join("\r\n")}
+function download(name,text,type){const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([text],{type:type||"text/csv"}));a.download=name;document.body.appendChild(a);a.click();a.remove()}
+function day(){return now().slice(0,10).replace(/-/g,"")}
+$("expSum").onclick=()=>{const m=stat();const rows=[["樓層","系統","類別","裝置名稱","規格","圖面數量","有","缺少","異常","未清點","現場新增","現況數量"]];
+  for(const t of F.types){const o=m[t.code];rows.push([F.key,t.sys||"",t.cat,t.name,t.spec,o.n,o.ok,o.missing,o.issue,o.n-o.ok-o.missing-o.issue,o.extra,o.ok+o.issue+o.extra])}download(F.key+"_數量表_"+day()+".csv",csv(rows))};
+$("expList").onclick=()=>{const rows=[["編號","樓層","系統","分區(柱位)","類別","裝置名稱","盤名/編號","規格","來源","清點結果","備註","清點時間","清點人","照片張數"]];
+  for(const d of devs()){const t=typeOf(d.t)||{};const r=REC[d.id]||{};rows.push([d.id,F.key,sysOf(d),zoneOf(d),t.cat,t.name,d.n||"",t.spec,d.extra?"現場新增":"圖面",r.status?ST[r.status]:"未清點",r.note,r.time,r.by,(PH[d.id]&&PH[d.id].list.length)||0])}download(F.key+"_設備清單_"+day()+".csv",csv(rows))};
+$("expBak").onclick=()=>{const strip=o=>{const x=Object.assign({},o);delete x._d;return x};download("清點紀錄_"+(who()||"未具名")+"_"+now().replace(/[-: ]/g,"").slice(0,12)+".json",JSON.stringify({app:"patrol-inspect",by:who(),time:now(),rec:Object.values(RAW.rec).map(strip),extra:Object.values(RAW.extra).map(strip),pic:Object.values(RAW.pic).map(strip)}),"application/json")};
+$("impBak").onchange=async e=>{const f=e.target.files[0];e.target.value="";if(!f)return;try{const j=JSON.parse(await f.text());if(!/-inspect$/.test(j.app||"")||!Array.isArray(j.rec))throw 0;let n=0;
+  if(j.photo){j.pic=[];for(const p of j.photo)(p.list||[]).forEach((b,i)=>j.pic.push({id:("old-"+p.id+"-"+i+"-"+String(p.time).replace(/\D/g,"")).replace(/[^\w-]/g,""),dev:p.id,floor:p.id.split("-")[0],time:p.time,by:j.by||"",b:b}))}
+  for(const x of j.extra||[]){if(!x.ty&&j.ctypes){const t=(j.ctypes[x.floor]||[]).find(t=>t.code===x.t);if(t)x.ty={code:t.code,name:t.name}}}
+  for(const k of ["extra","rec","pic"]){const l=(j[k]||[]).filter(o=>{const m=RAW[k][o.id];return !m||(o.time||"")>(m.time||"")});await storeAll(k,l);n+=l.length}
+  await dlg({title:"匯入完成，更新了 "+n+" 筆（來自："+esc(j.by||"未具名")+"）",noOk:true});draw();drawSum()}catch(err){await dlg({title:"這個檔案不是清點紀錄檔，沒有匯入。",noOk:true})}};
+
+/* ---------- 雲端 ---------- */
+async function call(o){if(!API)return{error:"noapi"};
+  const c=new AbortController(),t=setTimeout(()=>c.abort(),o.action==="plan"?180000:60000);
+  try{const r=await fetch(API,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},signal:c.signal,body:JSON.stringify(Object.assign({code:localStorage.getItem("pcode")||"",user:who(),device:devName()},o))});
+    const x=await r.text();try{return JSON.parse(x)}catch(e){return{error:"server"}}}catch(e){return{error:"net"}}finally{clearTimeout(t)}}
+function devName(){const u=navigator.userAgent;return(/iPad/.test(u)?"iPad":/iPhone/.test(u)?"iPhone":/Android/.test(u)?"Android":"電腦")}
+const ERR={noapi:"尚未設定雲端網址",auth:"通行碼不正確",net:"連不到網路",noplan:"雲端還沒有放圖資",server:"雲端沒有正確回應"};
+const Sync={t:0,busy:false,again:false,state:"",
+  soon(){Sync.show();clearTimeout(Sync.t);Sync.t=setTimeout(Sync.run,2000)},
+  pending(){let n=0;for(const k in RAW)for(const i in RAW[k])if(RAW[k][i]._d)n++;return n},
+  show(){const n=Sync.pending();$("cloud").textContent=Sync.busy?"☁ 同步中…":Sync.state?"⚠ "+(n?"待上傳 "+n:"未連線"):n?"☁ 待上傳 "+n:"☁ 已同步";
+    $("syncInfo").textContent="雲端狀態："+(Sync.state||"正常")+"；待上傳 "+n+" 筆"+(localStorage.getItem("lastSync")?"；上次同步 "+localStorage.getItem("lastSync"):"")},
+  async run(){if(Sync.busy){Sync.again=true;return}Sync.busy=true;Sync.again=false;Sync.show();let e="";
+    try{e=await Sync.work()}catch(x){e="server"}
+    Sync.busy=false;Sync.state=e?(ERR[e]||e):"";if(!e)localStorage.setItem("lastSync",now());Sync.show();
+    if(e==="auth"){await login(true)}else if(Sync.again)Sync.soon()},
+  async work(){
+    for(const p of Object.values(RAW.pic)){if(!p._d||p.fid||p.del||!p.b)continue;const u=p.u,d=Object.assign({},p);for(const k of ["_d","b","id","u"])delete d[k];
+      const r=await call({action:"pic",id:p.id,u:u,d:d,b64:p.b.split(",")[1]});if(!r.ok)return r.error||"server";
+      const m=RAW.pic[p.id];m.fid=r.fid;if(m.u===u)delete m._d;await put("pic",m)}
+    const st=(await get("kv","sync"))||{id:"sync",since:0,epoch:""};let more=true;
+    while(more){const sent=[];
+      for(const k of ["extra","rec","pic"])for(const o of Object.values(RAW[k])){if(sent.length>=300||!o._d||(k==="pic"&&!o.fid&&!o.del))continue;const d=Object.assign({},o);for(const x of ["_d","b","id","u"])delete d[x];sent.push({key:k+":"+o.id,u:o.u,d:d,k:k,id:o.id})}
+      const r=await call({action:"sync",since:st.since,epoch:st.epoch,puts:sent.map(x=>({key:x.key,u:x.u,d:x.d}))});if(!r.ok)return r.error||"server";
+      // 雲端資料庫換新的：本機全部重新上傳
+      if(st.epoch&&r.epoch!==st.epoch){for(const k in RAW)for(const o of Object.values(RAW[k])){if(!sent.find(x=>x.key===k+":"+o.id)){o._d=1;if(k==="pic"&&o.b)delete o.fid;await put(k,o)}}Sync.again=true}
+      const ch={rec:[],extra:[],pic:[]};
+      for(const x of sent){const o=RAW[x.k][x.id];if(o.u===x.u){delete o._d;ch[x.k].push(o)}}
+      for(const x of r.records){const i=x.key.indexOf(":"),k=x.key.slice(0,i),id=x.key.slice(i+1),m=RAW[k][id];if(m&&m._d&&m.u>=x.u)continue;
+        const o=Object.assign({},x.d,{id:id,u:x.u});if(k==="pic"&&m&&m.b&&!o.del)o.b=m.b;index(k,o);ch[k].push(o)}
+      for(const k in ch)if(ch[k].length)await putAll(k,ch[k]);
+      st.since=r.seq;st.epoch=r.epoch;await put("kv",st);if(r.records.length)refresh(r.records);
+      more=r.more||sent.length>=300;if(!more&&r.planVer&&PLANVER&&r.planVer!==PLANVER)await newPlan()}
+    return ""}};
+// 收到同事的資料後更新畫面；正在打字時不動面板
+function refresh(list){if(!F)return;draw();if($("sumview").classList.contains("on"))drawSum();
+  if($("dlg").classList.contains("on")||document.activeElement&&document.activeElement.id==="shNote"||!$("sheet").classList.contains("on"))return;
+  if(cur){if(cur.extra&&!EXTRA.find(x=>x.id===cur.id))closeSheet();else if(list.some(x=>x.key.endsWith(":"+cur.id)||x.d.dev===cur.id))openSheet(cur)}else if(zsel)openZone()}
+let PLANVER="";
+async function usePlan(p){PLANVER=p.ver;FLOORS=p.plan.floors;$("ttl").textContent=p.plan.title;for(const o of EXTRA)addType(o);$("floorSel").innerHTML=FLOORS.map((f,i)=>'<option value="'+i+'">'+f.key+'</option>').join("")}
+async function newPlan(){const r=await call({action:"plan"});if(!r.ok)return;const i=F?FLOORS.indexOf(F):0;await put("kv",{id:"plan",ver:r.ver,plan:r.plan});await usePlan(r);$("sheet").classList.remove("on");const n=Math.max(0,Math.min(i,FLOORS.length-1));$("floorSel").value=n;setFloor(n)}
+async function login(retry){let msg=retry?"通行碼已更換，請輸入新的通行碼":"請輸入通行碼（向管理人索取）";
+  for(;;){const a=await dlg({title:msg,input:"",ph:"通行碼"});if(!a){if(retry)return false;continue}localStorage.setItem("pcode",a.text);
+    if(retry){const r=await call({action:"sync",since:0,epoch:"x",puts:[]});if(r.error==="auth"){msg="通行碼不正確，請再輸入一次";continue}Sync.soon();return true}
+    $("prog").textContent="正在下載圖資，請稍候…";const r=await call({action:"plan"});$("prog").textContent="";
+    if(r.ok){await put("kv",{id:"plan",ver:r.ver,plan:r.plan});return true}msg=(ERR[r.error]||"雲端錯誤："+esc(r.error))+"，請再試一次"}}
+
+/* ---------- 啟動 ---------- */
+function setFloor(i){F=FLOORS[i];zsel=null;zoneMode=false;sysOnly=null;$("sysSel").innerHTML='<option value="">全部系統</option>'+(F.systems||[]).map(x=>'<option>'+x+'</option>').join("");only=null;cur=null;$("bg").src=F.img;layout();fit();draw()}
+$("tabMap").onclick=()=>{$("tabMap").classList.add("on");$("tabSum").classList.remove("on");$("mapview").classList.add("on");$("sumview").classList.remove("on")};
+$("tabSum").onclick=()=>{$("tabSum").classList.add("on");$("tabMap").classList.remove("on");$("sumview").classList.add("on");$("mapview").classList.remove("on");drawSum()};
+$("btnTypes").onclick=()=>{drawTypes();$("types").classList.toggle("on")};
+$("btnAll").onclick=()=>{setOnly(null);draw()};
+$("btnZone").onclick=()=>{setAdding(false);setZoneMode(!zoneMode)};
+$("btnTodo").onclick=()=>{todoOnly=!todoOnly;$("btnTodo").classList.toggle("on",todoOnly);draw()};
+$("btnAdd").onclick=()=>{$("sheet").classList.remove("on");cur=null;setAdding(!adding)};
+$("sysSel").onchange=e=>{sysOnly=e.target.value||null;setOnly(null);if(zsel&&$("sheet").classList.contains("on")&&!cur)openZone();else draw()};
+$("btnFit").onclick=fit;$("who").onclick=askWho;
+window.addEventListener("resize",()=>{if(F&&Math.abs($("stage").clientWidth-baseW)>2){layout();fit();draw()}});
+$("cloud").onclick=()=>Sync.run();window.addEventListener("online",()=>Sync.soon());
+document.addEventListener("visibilitychange",()=>{if(!document.hidden)Sync.soon()});setInterval(()=>{if(!document.hidden&&F)Sync.run()},60000);
+(async()=>{await openDB();for(const k of ["rec","extra","pic"])for(const o of await all(k))index(k,o);
+  $("floorSel").onchange=e=>setFloor(+e.target.value);$("who").textContent="清點人："+(who()||"未設定");
+  while(!who())await askWho();
+  let p=await get("kv","plan");if(!p){await login();p=await get("kv","plan")}
+  await usePlan(p);setFloor(0);Sync.run()})();
+
+/* ---------- 離線使用（要 https 網址才有） ---------- */
+(async()=>{const m=t=>$("offline").textContent=t;
+  if(!("serviceWorker" in navigator)){m("目前這個網址不支援離線，收訊不好的地方請勿關閉畫面。");return}
+  m("正在準備離線使用…請保持連線");
+  navigator.serviceWorker.onmessage=e=>m(e.data.ok===e.data.total?"✔ 可離線使用（程式已存在這支手機）":"離線檔案只下載 "+e.data.ok+" / "+e.data.total+"，請在有網路時重新開啟");
+  try{await navigator.serviceWorker.register("sw.js");const r=await navigator.serviceWorker.ready;
+    const abs=u=>new URL(u,location.href.split("?")[0]).href;
+    r.active.postMessage({files:["index.html","manifest.webmanifest","icon-192.png","icon-512.png"].map(abs)});
+    if(navigator.storage&&navigator.storage.persist)navigator.storage.persist()}catch(err){m("離線功能無法啟用，請改用 Safari 或 Chrome 開啟（不要用 LINE 內建瀏覽器）")}})();
+</script>
+</body>
+</html>
