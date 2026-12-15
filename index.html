@@ -32,10 +32,12 @@ main{flex:1;position:relative;overflow:hidden}
 #bar button.warn{background:#d9480f;color:#fff;border-color:#d9480f}
 #stage{flex:1;position:relative;overflow:hidden;background:#fff;touch-action:none}
 #cv{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none}
+#scale{position:absolute;left:12px;bottom:80px;pointer-events:none;font-size:13px;font-weight:bold;color:#1c2430;background:rgba(255,255,255,.85);border-radius:6px;padding:3px 7px 5px}
+#scale i{display:block;height:7px;border:2px solid #1c2430;border-top:0}#scale span{display:block;text-align:center}
 #inner{position:absolute;left:0;top:0;transform-origin:0 0}
 #inner img{position:absolute;left:0;top:0;width:100%;height:100%;opacity:.55;pointer-events:none;user-select:none}
 #inner svg{position:absolute;left:0;top:0;width:100%;height:100%}
-#prog{position:absolute;right:8px;top:8px;background:rgba(255,255,255,.92);padding:4px 10px;border-radius:14px;font-size:14px;border:1px solid #ccd}
+#prog{position:absolute;right:8px;top:26px;background:rgba(255,255,255,.92);padding:4px 10px;border-radius:14px;font-size:14px;border:1px solid #ccd}
 #legend{position:absolute;left:8px;bottom:8px;background:rgba(255,255,255,.92);padding:4px 8px;border-radius:8px;font-size:13px;border:1px solid #ccd}
 #legend i{display:inline-block;width:11px;height:11px;border-radius:50%;margin:0 3px 0 8px;vertical-align:-1px}
 #types{position:absolute;left:0;top:0;bottom:0;width:min(330px,88%);background:#fff;box-shadow:2px 0 10px rgba(0,0,0,.25);overflow:auto;display:none;z-index:5}
@@ -106,7 +108,7 @@ td.good{color:#2b8a3e;font-weight:bold}
       <button id="btnFit">回到全圖</button>
     </div>
     <div id="stage">
-      <canvas id="cv"></canvas><div id="inner"><img id="bg" alt=""><svg id="svg"></svg></div>
+      <canvas id="cv"></canvas><img id="bg" alt="" hidden><div id="scale"><i></i><span></span></div>
       <div id="prog"></div>
       <div id="legend"><i style="background:#fff;border:2px solid #1c7ed6"></i>未清點(消防)<i style="background:#fff;border:2px solid #0b7285"></i>未清點(電力)<i style="background:#fff;border:2px solid #5f3dc4"></i>未清點(弱電)<i style="background:#fff;border:2px solid #5c940d"></i>未清點(排水)<i style="background:#2b8a3e"></i>有<i style="background:#c92a2a"></i>缺少<i style="background:#e67700"></i>異常<i style="background:#7048e8"></i>現場新增</div>
       <div id="types"></div>
@@ -183,13 +185,20 @@ function rowsAt(x){const g=F.grid;return(g.ysW&&x<g.split)?g.ysW:g.ys}
 function zoneAt(x,y){const g=F.grid;if(!g)return null;const ys=rowsAt(x);const i=seg(g.xs,x),j=seg(ys,y);return{i:i,j:j,west:ys!==g.ys,name:segName(g.xs,i)+"／"+segName(ys,j)}}
 function zoneOf(d){const z=zoneAt(d.x,d.y);return z?z.name:""}
 function zoneRect(z){const g=F.grid,ys=z.west?g.ysW:g.ys;return{x0:z.i?g.xs[z.i-1].p:0,x1:z.i<g.xs.length?g.xs[z.i].p:1,y0:z.j?ys[z.j-1].p:0,y1:z.j<ys.length?ys[z.j].p:1}}
-function gridSvg(){const g=F.grid;if(!g)return"";let h="";const fs=(12/s).toFixed(2);
-  if(zsel){const r=zoneRect(zsel);h+='<rect x="'+r.x0*baseW+'" y="'+r.y0*baseH+'" width="'+(r.x1-r.x0)*baseW+'" height="'+(r.y1-r.y0)*baseH+'" fill="#ffd43b" fill-opacity=".28" stroke="#e67700"/>'}
-  for(const l of g.xs){const x=l.p*baseW;h+='<line x1="'+x+'" y1="0" x2="'+x+'" y2="'+baseH+'" class="gl"/><text class="gt" x="'+x+'" y="'+(g.ys[0].p*baseH*0.55)+'" font-size="'+fs+'" text-anchor="middle">'+l.n+'</text>'}
-  const sp=(g.ysW?g.split:0)*baseW;
-  for(const l of g.ys){const y=l.p*baseH;h+='<line x1="'+sp+'" y1="'+y+'" x2="'+baseW+'" y2="'+y+'" class="gl"/><text class="gt" x="'+(baseW*0.996)+'" y="'+y+'" font-size="'+fs+'" text-anchor="end" dominant-baseline="middle">'+l.n+'</text>'}
-  for(const l of (g.ysW||[])){const y=l.p*baseH;h+='<line x1="0" y1="'+y+'" x2="'+sp+'" y2="'+y+'" class="gl"/><text class="gt" x="'+(baseW*0.004)+'" y="'+y+'" font-size="'+fs+'" text-anchor="start" dominant-baseline="middle">'+l.n+'</text>'}
-  return h}
+// 柱線與柱號：放大後柱號貼在畫面邊緣，隨時看得到在哪一區
+function drawGrid(c,w,h){const g=F.grid;if(!g)return;const X=p=>tx+p*baseW*s,Y=p=>ty+p*baseH*s,x0=X(0),x1=X(1),y0=Y(0),y1=Y(1),sp=X(g.ysW?g.split:0);
+  if(zsel){const r=zoneRect(zsel);c.fillStyle="rgba(255,212,59,.28)";c.strokeStyle="#e67700";c.lineWidth=2.5;c.fillRect(X(r.x0),Y(r.y0),(r.x1-r.x0)*baseW*s,(r.y1-r.y0)*baseH*s);c.strokeRect(X(r.x0),Y(r.y0),(r.x1-r.x0)*baseW*s,(r.y1-r.y0)*baseH*s)}
+  c.strokeStyle="#f0a34a";c.lineWidth=1;c.setLineDash([5,4]);c.beginPath();
+  for(const l of g.xs){const x=X(l.p);if(x>0&&x<w){c.moveTo(x,Math.max(0,y0));c.lineTo(x,Math.min(h,y1))}}
+  for(const l of g.ys){const y=Y(l.p);if(y>0&&y<h&&sp<w){c.moveTo(Math.max(0,sp),y);c.lineTo(Math.min(w,x1),y)}}
+  for(const l of (g.ysW||[])){const y=Y(l.p);if(y>0&&y<h&&sp>0){c.moveTo(Math.max(0,x0),y);c.lineTo(Math.min(w,sp),y)}}
+  c.stroke();c.setLineDash([])}
+function drawGridNames(c,w,h){const g=F.grid;if(!g)return;const X=p=>tx+p*baseW*s,Y=p=>ty+p*baseH*s,sp=X(g.ysW?g.split:0);
+  c.font="bold 13px sans-serif";c.textBaseline="middle";c.textAlign="center";c.lineJoin="round";
+  const tag=(t,x,y)=>{c.lineWidth=4;c.strokeStyle="#fff";c.strokeText(t,x,y);c.fillStyle="#c2410c";c.fillText(t,x,y)};
+  const ly=Math.max(11,Y(g.ys[0].p*0.55));let last=-99;for(const l of g.xs){const x=X(l.p);if(x<6||x>w-6||x-last<c.measureText(l.n).width+3)continue;tag(l.n,x,ly);last=x}
+  const col=(a,x)=>{let last=-99;for(const l of a){const y=Y(l.p);if(y<26||y>h-8||y-last<14)continue;tag(l.n,x,y);last=y}};
+  if(sp<w-30)col(g.ys,Math.min(w-10,X(1)-6));if(g.ysW&&sp>30)col(g.ysW,Math.max(10,X(0)+8))}
 function inZone(d){return !zsel||zoneOf(d)===zsel.name}
 function openZone(){cur=null;const ds=devs().filter(d=>zoneOf(d)===zsel.name);const by={};for(const d of ds){(by[d.t]=by[d.t]||[]).push(d)}
   const done=ds.filter(d=>REC[d.id]&&REC[d.id].status).length;
@@ -221,29 +230,32 @@ const Vec={f:null,tiles:[],raf:0,NX:24,NY:10,
     Vec.tiles=Object.values(T)},
   soon(){if(!Vec.raf)Vec.raf=requestAnimationFrame(()=>{Vec.raf=0;Vec.draw()})},
   draw(){const cv=$("cv"),st=$("stage"),w=st.clientWidth,h=st.clientHeight,dp=Math.min(3,window.devicePixelRatio||1),W=Math.round(w*dp),H=Math.round(h*dp);if(cv.width!==W||cv.height!==H){cv.width=W;cv.height=H}
-    const c=cv.getContext("2d");c.setTransform(1,0,0,1,0,0);c.clearRect(0,0,W,H);const f=Vec.f;if(!f||!f.vec||f!==F)return;
+    const c=cv.getContext("2d");c.setTransform(1,0,0,1,0,0);c.clearRect(0,0,W,H);const f=Vec.f;if(!f||f!==F)return;
+    const bg=$("bg");if(!f.vec){if(bg.complete&&bg.naturalWidth){c.setTransform(dp,0,0,dp,0,0);c.globalAlpha=.55;c.drawImage(bg,tx,ty,baseW*s,baseH*s);c.globalAlpha=1}Vec.over(c,w,h,dp);return}
     const k=baseW/1000*s,vx0=-tx/k,vy0=-ty/k,vx1=(w-tx)/k,vy1=(h-ty)/k;
     c.setTransform(k*dp,0,0,k*dp,tx*dp,ty*dp);c.lineWidth=Math.min(1.3,0.55+0.12*s)/k;c.strokeStyle="#666";c.lineCap="round";
     for(const t of Vec.tiles)if(t.x1>=vx0&&t.x0<=vx1&&t.y1>=vy0&&t.y0<=vy1)c.stroke(t.p);
     c.fillStyle="#444";const q=baseW*s/65535,qy=baseW*f.ratio*s/65535;
     for(const t of f.vec.t){const z=t[3]*q*1.15;if(z<5)continue;const x=tx+t[1]*q,y=ty+t[2]*qy;if(x<-400||y<-200||x>w+400||y>h+200)continue;
       c.setTransform(dp,0,0,dp,x*dp,y*dp);if(t[4])c.rotate(-t[4]*Math.PI/180);c.font=z.toFixed(1)+'px "Microsoft JhengHei","PingFang TC",sans-serif';c.textAlign=["left","center","right"][t[5]];c.textBaseline=["top","middle","alphabetic"][t[6]];
-      t[0].split("\n").forEach((l,i)=>c.fillText(l,0,i*z*1.4))}}};
+      t[0].split("\n").forEach((l,i)=>c.fillText(l,0,i*z*1.4))}
+    Vec.over(c,w,h,dp)},
+  over(c,w,h,dp){c.setTransform(dp,0,0,dp,0,0);drawGrid(c,w,h);const r=radius();c.lineWidth=Math.max(1.2,r*.3);
+    for(const d of Dots){const x=tx+d.x*baseW*s,y=ty+d.y*baseH*s;if(x<-20||y<-20||x>w+20||y>h+20)continue;const on=cur&&cur.id===d.id;c.beginPath();c.arc(x,y,on?r*1.35:r,0,6.2832);c.fillStyle=d.fill;c.fill();c.strokeStyle=on?"#000":d.stroke;c.stroke()}
+    drawGridNames(c,w,h);
+    // 比例尺：圖寬（公尺）由圖資提供
+    const el=$("scale"),wm=F.vec&&F.vec.wm;if(!wm){el.style.display="none";return}const pm=baseW*s/wm,m=[100,50,20,10,5,2,1,.5,.2].find(v=>v*pm<=110)||.1;
+    el.style.display="";el.style.bottom=($("legend").offsetHeight+20)+"px";el.firstChild.style.width=(m*pm).toFixed(1)+"px";el.lastChild.textContent=m>=1?m+" 公尺":Math.round(m*100)+" 公分"}};
+let Dots=[];
 
 /* ---------- 圖面 ---------- */
-function layout(){const st=$("stage");baseW=st.clientWidth;baseH=baseW*F.ratio;$("inner").style.width=baseW+"px";$("inner").style.height=baseH+"px";
-  $("svg").setAttribute("viewBox","0 0 "+baseW+" "+baseH);}
+function layout(){baseW=$("stage").clientWidth;baseH=baseW*F.ratio}
 function fit(){const st=$("stage");s=Math.min(1,st.clientHeight/baseH);sfit=s;tx=(st.clientWidth-baseW*s)/2;ty=Math.max(0,(st.clientHeight-baseH*s)/2);apply()}
-function apply(){Vec.soon();$("inner").style.transform="translate("+tx+"px,"+ty+"px) scale("+s+")";const r=radius();document.querySelectorAll("#svg circle").forEach(c=>{c.setAttribute("r",r);c.setAttribute("stroke-width",r*0.35)});const fs=(12/s).toFixed(2);document.querySelectorAll("#svg text").forEach(t=>t.setAttribute("font-size",fs));restyle()}
-function restyle(){document.querySelectorAll("#svg .gl").forEach(l=>{l.style.strokeWidth=1/s;l.style.strokeDasharray=(5/s)+" "+(4/s)});const r=document.querySelector("#svg rect");if(r)r.style.strokeWidth=2.5/s}
-function radius(){const px=Math.max(2.6,Math.min(11,2.6*Math.pow(s/sfit,0.5)));return px/s}
+function apply(){Vec.soon()}
+function radius(){return Math.max(2.6,Math.min(7.5,2.6*Math.pow(s/sfit,0.5)))}
 function sysOf(d){return d.s||((typeOf(d.t)||{}).sys)||""}
 function visible(d){if(sysOnly&&sysOf(d)!==sysOnly)return false;if(!inZone(d))return false;if(only&&d.t!==only)return false;if(todoOnly&&REC[d.id]&&REC[d.id].status)return false;return true}
-function draw(){const r=radius();let h=gridSvg();
-  for(const d of devs()){if(!visible(d))continue;const rec=REC[d.id];const st=rec&&rec.status;
-    const fill=st?COL[st]:(d.extra?"#7048e8":"#fff");const stroke=d.extra?"#7048e8":(st?COL[st]:(SYSCOL[sysOf(d)]||"#1c7ed6"));
-    h+='<circle cx="'+(d.x*baseW).toFixed(1)+'" cy="'+(d.y*baseH).toFixed(1)+'" r="'+r+'" fill="'+fill+'" stroke="'+stroke+'" stroke-width="'+(r*0.35)+'"'+(cur&&cur.id===d.id?' style="stroke:#000"':'')+'/>';}
-  $("svg").innerHTML=h;restyle();progress();}
+function draw(){Dots=devs().filter(visible).map(d=>{const st=REC[d.id]&&REC[d.id].status;return{id:d.id,x:d.x,y:d.y,fill:st?COL[st]:(d.extra?"#7048e8":"#fff"),stroke:d.extra?"#7048e8":(st?COL[st]:(SYSCOL[sysOf(d)]||"#1c7ed6"))}});Vec.soon();progress()}
 function progress(){const ds=F.devices.filter(d=>!sysOnly||sysOf(d)===sysOnly);const done=ds.filter(d=>REC[d.id]&&REC[d.id].status).length;$("prog").textContent=(sysOnly||"全部")+"　已清點 "+done+" / "+ds.length}
 
 /* 拖曳、縮放、點選 */
@@ -388,7 +400,7 @@ async function login(retry){let keep="",msg=retry?"通行碼已更換，請輸�
     if(r.ok){await put("kv",{id:"plan",ver:r.ver,plan:r.plan});return true}keep=r.error==="auth"?"":a.text;msg=(ERR[r.error]||"雲端錯誤："+esc(r.error))+"，請再試一次"}}
 
 /* ---------- 啟動 ---------- */
-function setFloor(i){F=FLOORS[i];zsel=null;zoneMode=false;sysOnly=null;$("sysSel").innerHTML='<option value="">全部系統</option>'+(F.systems||[]).map(x=>'<option>'+x+'</option>').join("");only=null;cur=null;if(F.vec){$("bg").style.display="none";$("bg").removeAttribute("src")}else{$("bg").style.display="";$("bg").src=F.img}Vec.load(F);layout();fit();draw()}
+function setFloor(i){F=FLOORS[i];zsel=null;zoneMode=false;sysOnly=null;$("sysSel").innerHTML='<option value="">全部系統</option>'+(F.systems||[]).map(x=>'<option>'+x+'</option>').join("");only=null;cur=null;if(F.vec)$("bg").removeAttribute("src");else{$("bg").onload=()=>Vec.soon();$("bg").src=F.img}Vec.load(F);layout();fit();draw()}
 $("tabMap").onclick=()=>{$("tabMap").classList.add("on");$("tabSum").classList.remove("on");$("mapview").classList.add("on");$("sumview").classList.remove("on")};
 $("tabSum").onclick=()=>{$("tabSum").classList.add("on");$("tabMap").classList.remove("on");$("sumview").classList.add("on");$("mapview").classList.remove("on");drawSum()};
 $("btnTypes").onclick=()=>{drawTypes();$("types").classList.toggle("on")};
@@ -398,7 +410,7 @@ $("btnTodo").onclick=()=>{todoOnly=!todoOnly;$("btnTodo").classList.toggle("on",
 $("btnAdd").onclick=()=>{$("sheet").classList.remove("on");cur=null;setAdding(!adding)};
 $("sysSel").onchange=e=>{sysOnly=e.target.value||null;setOnly(null);if(zsel&&$("sheet").classList.contains("on")&&!cur)openZone();else draw()};
 $("btnFit").onclick=fit;$("who").onclick=askWho;
-window.addEventListener("resize",()=>{if(F&&Math.abs($("stage").clientWidth-baseW)>2){layout();fit();draw()}});
+window.addEventListener("resize",()=>{if(!F)return;if(Math.abs($("stage").clientWidth-baseW)>2){layout();fit();draw()}else Vec.soon()});
 $("cloud").onclick=()=>Sync.run();window.addEventListener("online",()=>Sync.soon());
 document.addEventListener("visibilitychange",()=>{if(!document.hidden)Sync.soon()});setInterval(()=>{if(!document.hidden&&F)Sync.run()},60000);
 (async()=>{await openDB();for(const k of ["rec","extra","pic"])for(const o of await all(k))index(k,o);
