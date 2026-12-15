@@ -131,7 +131,7 @@ td.good{color:#2b8a3e;font-weight:bold}
 "use strict";
 const $=id=>document.getElementById(id);
 // 雲端後台網址（Apps Script 部署後貼在引號內；沒有通行碼拿不到任何資料）
-const API_URL="";
+const API_URL="https://script.google.com/macros/s/AKfycbwP2ayP9Oyg-mGacH6uMrqcc_4F8u_LC5udrT8xLBCkHLsjKRJc3BmLnNE6m4xbhYzNyA/exec";
 const API=API_URL;
 let FLOORS=[];
 let F=null, REC={}, EXTRA=[], PH={}, cur=null, only=null, todoOnly=false, adding=false, zoneMode=false, zsel=null, sysOnly=null;
@@ -316,9 +316,14 @@ $("impBak").onchange=async e=>{const f=e.target.files[0];e.target.value="";if(!f
 
 /* ---------- 雲端 ---------- */
 async function call(o){if(!API)return{error:"noapi"};
-  const c=new AbortController(),t=setTimeout(()=>c.abort(),o.action==="plan"?180000:60000);
-  try{const r=await fetch(API,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},signal:c.signal,body:JSON.stringify(Object.assign({code:localStorage.getItem("pcode")||"",user:who(),device:devName()},o))});
-    const x=await r.text();try{return JSON.parse(x)}catch(e){return{error:"server"}}}catch(e){return{error:"net"}}finally{clearTimeout(t)}}
+  // Google 後台偶爾會卡住不回應：等太久就放棄重送（後台重複收到同一筆不會存兩份）
+  const tries=o.action==="plan"?3:2,wait=o.action==="plan"?25000:40000;
+  for(let i=0;i<tries;i++){if(!navigator.onLine)break;const c=new AbortController();let t=setTimeout(()=>c.abort(),wait);
+    try{const r=await fetch(API,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},signal:c.signal,body:JSON.stringify(Object.assign({code:localStorage.getItem("pcode")||"",user:who(),device:devName()},o))});
+      clearTimeout(t);t=setTimeout(()=>c.abort(),180000);const x=await r.text();try{return JSON.parse(x)}catch(e){if(i===tries-1)return{error:"server"}}}
+    catch(e){}finally{clearTimeout(t)}
+    await new Promise(r=>setTimeout(r,1000))}
+  return{error:"net"}}
 function devName(){const u=navigator.userAgent;return(/iPad/.test(u)?"iPad":/iPhone/.test(u)?"iPhone":/Android/.test(u)?"Android":"電腦")}
 const ERR={noapi:"尚未設定雲端網址",auth:"通行碼不正確",net:"連不到網路",noplan:"雲端還沒有放圖資",server:"雲端沒有正確回應"};
 const Sync={t:0,busy:false,again:false,state:"",
@@ -355,11 +360,11 @@ function refresh(list){if(!F)return;draw();if($("sumview").classList.contains("o
 let PLANVER="";
 async function usePlan(p){PLANVER=p.ver;FLOORS=p.plan.floors;$("ttl").textContent=p.plan.title;for(const o of EXTRA)addType(o);$("floorSel").innerHTML=FLOORS.map((f,i)=>'<option value="'+i+'">'+f.key+'</option>').join("")}
 async function newPlan(){const r=await call({action:"plan"});if(!r.ok)return;const i=F?FLOORS.indexOf(F):0;await put("kv",{id:"plan",ver:r.ver,plan:r.plan});await usePlan(r);$("sheet").classList.remove("on");const n=Math.max(0,Math.min(i,FLOORS.length-1));$("floorSel").value=n;setFloor(n)}
-async function login(retry){let msg=retry?"通行碼已更換，請輸入新的通行碼":"請輸入通行碼（向管理人索取）";
-  for(;;){const a=await dlg({title:msg,input:"",ph:"通行碼"});if(!a){if(retry)return false;continue}localStorage.setItem("pcode",a.text);
+async function login(retry){let keep="",msg=retry?"通行碼已更換，請輸入新的通行碼":"請輸入通行碼（向管理人索取）";
+  for(;;){const a=await dlg({title:msg,input:keep,ph:"通行碼"});if(!a){if(retry)return false;continue}localStorage.setItem("pcode",a.text);
     if(retry){const r=await call({action:"sync",since:0,epoch:"x",puts:[]});if(r.error==="auth"){msg="通行碼不正確，請再輸入一次";continue}Sync.soon();return true}
     $("prog").textContent="正在下載圖資，請稍候…";const r=await call({action:"plan"});$("prog").textContent="";
-    if(r.ok){await put("kv",{id:"plan",ver:r.ver,plan:r.plan});return true}msg=(ERR[r.error]||"雲端錯誤："+esc(r.error))+"，請再試一次"}}
+    if(r.ok){await put("kv",{id:"plan",ver:r.ver,plan:r.plan});return true}keep=r.error==="auth"?"":a.text;msg=(ERR[r.error]||"雲端錯誤："+esc(r.error))+"，請再試一次"}}
 
 /* ---------- 啟動 ---------- */
 function setFloor(i){F=FLOORS[i];zsel=null;zoneMode=false;sysOnly=null;$("sysSel").innerHTML='<option value="">全部系統</option>'+(F.systems||[]).map(x=>'<option>'+x+'</option>').join("");only=null;cur=null;$("bg").src=F.img;layout();fit();draw()}
