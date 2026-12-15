@@ -88,6 +88,7 @@ td.good{color:#2b8a3e;font-weight:bold}
   <b id="ttl">巡檢清點</b>
   <select id="floorSel"></select>
   <span class="sp"></span>
+  <button id="off">離線準備中</button>
   <button id="cloud"></button>
   <button id="who"></button>
 </header>
@@ -387,14 +388,18 @@ document.addEventListener("visibilitychange",()=>{if(!document.hidden)Sync.soon(
   await usePlan(p);setFloor(0);Sync.run()})();
 
 /* ---------- 離線使用（要 https 網址才有） ---------- */
-(async()=>{const m=t=>$("offline").textContent=t;
-  if(!("serviceWorker" in navigator)){m("目前這個網址不支援離線，收訊不好的地方請勿關閉畫面。");return}
-  m("正在準備離線使用…請保持連線");
-  navigator.serviceWorker.onmessage=e=>m(e.data.ok===e.data.total?"✔ 可離線使用（程式已存在這支手機）":"離線檔案只下載 "+e.data.ok+" / "+e.data.total+"，請在有網路時重新開啟");
-  try{await navigator.serviceWorker.register("sw.js");const r=await navigator.serviceWorker.ready;
-    const abs=u=>new URL(u,location.href.split("?")[0]).href;
-    r.active.postMessage({files:["index.html","manifest.webmanifest","icon-192.png","icon-512.png"].map(abs)});
-    if(navigator.storage&&navigator.storage.persist)navigator.storage.persist()}catch(err){m("離線功能無法啟用，請改用 Safari 或 Chrome 開啟（不要用 LINE 內建瀏覽器）")}})();
+const Off={ok:false,msg:"",
+  set(ok,msg){Off.ok=ok;Off.msg=msg;$("offline").textContent=(ok?"✔ ":"")+msg;$("off").textContent=ok?"✔ 可離線":"✘ 尚不可離線";$("off").style.cssText=ok?"background:#2b8a3e;color:#fff":"background:#e67700;color:#fff"},
+  async detail(){const app=navigator.standalone||matchMedia("(display-mode: standalone)").matches;let plan=false,keys="";try{plan=!!(await get("kv","plan"))}catch(e){}try{keys=(await caches.keys()).filter(k=>k.startsWith("patrol-")).join(" ")}catch(e){}
+    await dlg({title:(Off.ok&&plan?"✔ 這個圖示／瀏覽器沒有網路也能打開":"✘ 現在還不能離線使用")+'<div style="font-weight:normal;font-size:14px;line-height:1.7;margin-top:8px">開啟方式：'+(app?"主畫面圖示":"瀏覽器")+"<br>程式："+esc(Off.msg)+"<br>圖面："+(plan?"已存在手機":"尚未下載")+"<br>版本："+esc(keys||"無")+" "+(navigator.serviceWorker&&navigator.serviceWorker.controller?"啟用中":"未啟用")+"<br><br>主畫面圖示和瀏覽器是分開儲存的，兩邊都要各自在有網路時開過一次。</div>",noOk:true})}};
+$("off").onclick=Off.detail;
+(async()=>{if(!("serviceWorker" in navigator)){Off.set(false,"這個瀏覽器不支援離線，請改用 Safari 或 Chrome（不要用 LINE 內建瀏覽器）");return}
+  let got=false;navigator.serviceWorker.onmessage=e=>{got=true;const d=e.data;Off.set(d.ok===d.total,d.ok===d.total?"可離線使用（程式已存在這支手機）":"程式只存了 "+d.ok+" / "+d.total+"，請保持連線並重新開啟")};
+  $("offline").textContent="正在準備離線使用…請保持連線";
+  setTimeout(()=>{if(!got&&!Off.msg)Off.set(false,"還沒準備好，請保持連線並重新開啟一次")},30000);
+  try{await navigator.serviceWorker.register("sw.js",{updateViaCache:"none"}).catch(e=>{if(!navigator.serviceWorker.controller)throw e});
+    const ask=async()=>{const r=await navigator.serviceWorker.ready;r.active.postMessage({check:1})};await ask();navigator.serviceWorker.addEventListener("controllerchange",ask);
+    if(navigator.storage&&navigator.storage.persist)navigator.storage.persist()}catch(err){Off.set(false,"離線功能無法啟用（"+(err&&err.name||"")+"），請改用 Safari 或 Chrome，且不要用無痕模式")}})();
 </script>
 </body>
 </html>
