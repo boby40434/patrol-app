@@ -31,6 +31,7 @@ main{flex:1;position:relative;overflow:hidden}
 #bar button.on{background:#1f3a5f;color:#fff}
 #bar button.warn{background:#d9480f;color:#fff;border-color:#d9480f}
 #stage{flex:1;position:relative;overflow:hidden;background:#fff;touch-action:none}
+#cv{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none}
 #inner{position:absolute;left:0;top:0;transform-origin:0 0}
 #inner img{position:absolute;left:0;top:0;width:100%;height:100%;opacity:.55;pointer-events:none;user-select:none}
 #inner svg{position:absolute;left:0;top:0;width:100%;height:100%}
@@ -105,7 +106,7 @@ td.good{color:#2b8a3e;font-weight:bold}
       <button id="btnFit">回到全圖</button>
     </div>
     <div id="stage">
-      <div id="inner"><img id="bg" alt=""><svg id="svg"></svg></div>
+      <canvas id="cv"></canvas><div id="inner"><img id="bg" alt=""><svg id="svg"></svg></div>
       <div id="prog"></div>
       <div id="legend"><i style="background:#fff;border:2px solid #1c7ed6"></i>未清點(消防)<i style="background:#fff;border:2px solid #0b7285"></i>未清點(電力)<i style="background:#fff;border:2px solid #5f3dc4"></i>未清點(弱電)<i style="background:#fff;border:2px solid #5c940d"></i>未清點(排水)<i style="background:#2b8a3e"></i>有<i style="background:#c92a2a"></i>缺少<i style="background:#e67700"></i>異常<i style="background:#7048e8"></i>現場新增</div>
       <div id="types"></div>
@@ -210,11 +211,30 @@ async function bulk(list,label){const todo=list.filter(d=>!(REC[d.id]&&REC[d.id]
 function setOnly(c){only=c;$("btnAll").classList.toggle("on",!only);$("btnTypes").textContent=only?("☰ "+typeOf(only).name):"☰ 裝置種類"}
 function setZoneMode(v){zoneMode=v;if(!v)zsel=null;$("btnZone").classList.toggle("on",v);$("btnZone").textContent=v?"▦ 分區點選中（再按結束）":"▦ 分區點選";$("sheet").classList.remove("on");cur=null;draw()}
 
+/* ---------- 底圖（用線條畫，放大不會糊） ---------- */
+const Vec={f:null,tiles:[],raf:0,NX:24,NY:10,
+  load(f){Vec.f=f;Vec.tiles=[];if(!f.vec)return;if(!f._seg){const b=atob(f.vec.s),u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);f._seg=new Uint16Array(u.buffer)}
+    // 單位：寬 1000；分格存放，只畫看得到的格子
+    const A=f._seg,kx=1000/65535,ky=1000*f.ratio/65535,T={};const at=(i,j)=>T[i+","+j]||(T[i+","+j]={p:new Path2D(),x0:1e9,y0:1e9,x1:-1e9,y1:-1e9});
+    for(let n=0;n<A.length;n+=4){const x1=A[n]*kx,y1=A[n+1]*ky,x2=A[n+2]*kx,y2=A[n+3]*ky;const t=at(Math.min(Vec.NX-1,(A[n]+A[n+2])/131070*Vec.NX|0),Math.min(Vec.NY-1,(A[n+1]+A[n+3])/131070*Vec.NY|0));
+      t.p.moveTo(x1,y1);t.p.lineTo(x2,y2);t.x0=Math.min(t.x0,x1,x2);t.x1=Math.max(t.x1,x1,x2);t.y0=Math.min(t.y0,y1,y2);t.y1=Math.max(t.y1,y1,y2)}
+    Vec.tiles=Object.values(T)},
+  soon(){if(!Vec.raf)Vec.raf=requestAnimationFrame(()=>{Vec.raf=0;Vec.draw()})},
+  draw(){const cv=$("cv"),st=$("stage"),w=st.clientWidth,h=st.clientHeight,dp=Math.min(3,window.devicePixelRatio||1),W=Math.round(w*dp),H=Math.round(h*dp);if(cv.width!==W||cv.height!==H){cv.width=W;cv.height=H}
+    const c=cv.getContext("2d");c.setTransform(1,0,0,1,0,0);c.clearRect(0,0,W,H);const f=Vec.f;if(!f||!f.vec||f!==F)return;
+    const k=baseW/1000*s,vx0=-tx/k,vy0=-ty/k,vx1=(w-tx)/k,vy1=(h-ty)/k;
+    c.setTransform(k*dp,0,0,k*dp,tx*dp,ty*dp);c.lineWidth=Math.min(1.3,0.55+0.12*s)/k;c.strokeStyle="#666";c.lineCap="round";
+    for(const t of Vec.tiles)if(t.x1>=vx0&&t.x0<=vx1&&t.y1>=vy0&&t.y0<=vy1)c.stroke(t.p);
+    c.fillStyle="#444";const q=baseW*s/65535,qy=baseW*f.ratio*s/65535;
+    for(const t of f.vec.t){const z=t[3]*q*1.15;if(z<5)continue;const x=tx+t[1]*q,y=ty+t[2]*qy;if(x<-400||y<-200||x>w+400||y>h+200)continue;
+      c.setTransform(dp,0,0,dp,x*dp,y*dp);if(t[4])c.rotate(-t[4]*Math.PI/180);c.font=z.toFixed(1)+'px "Microsoft JhengHei","PingFang TC",sans-serif';c.textAlign=["left","center","right"][t[5]];c.textBaseline=["top","middle","alphabetic"][t[6]];
+      t[0].split("\n").forEach((l,i)=>c.fillText(l,0,i*z*1.4))}}};
+
 /* ---------- 圖面 ---------- */
 function layout(){const st=$("stage");baseW=st.clientWidth;baseH=baseW*F.ratio;$("inner").style.width=baseW+"px";$("inner").style.height=baseH+"px";
   $("svg").setAttribute("viewBox","0 0 "+baseW+" "+baseH);}
 function fit(){const st=$("stage");s=Math.min(1,st.clientHeight/baseH);sfit=s;tx=(st.clientWidth-baseW*s)/2;ty=Math.max(0,(st.clientHeight-baseH*s)/2);apply()}
-function apply(){$("inner").style.transform="translate("+tx+"px,"+ty+"px) scale("+s+")";const r=radius();document.querySelectorAll("#svg circle").forEach(c=>{c.setAttribute("r",r);c.setAttribute("stroke-width",r*0.35)});const fs=(12/s).toFixed(2);document.querySelectorAll("#svg text").forEach(t=>t.setAttribute("font-size",fs));restyle()}
+function apply(){Vec.soon();$("inner").style.transform="translate("+tx+"px,"+ty+"px) scale("+s+")";const r=radius();document.querySelectorAll("#svg circle").forEach(c=>{c.setAttribute("r",r);c.setAttribute("stroke-width",r*0.35)});const fs=(12/s).toFixed(2);document.querySelectorAll("#svg text").forEach(t=>t.setAttribute("font-size",fs));restyle()}
 function restyle(){document.querySelectorAll("#svg .gl").forEach(l=>{l.style.strokeWidth=1/s;l.style.strokeDasharray=(5/s)+" "+(4/s)});const r=document.querySelector("#svg rect");if(r)r.style.strokeWidth=2.5/s}
 function radius(){const px=Math.max(2.6,Math.min(11,2.6*Math.pow(s/sfit,0.5)));return px/s}
 function sysOf(d){return d.s||((typeOf(d.t)||{}).sys)||""}
@@ -368,7 +388,7 @@ async function login(retry){let keep="",msg=retry?"通行碼已更換，請輸�
     if(r.ok){await put("kv",{id:"plan",ver:r.ver,plan:r.plan});return true}keep=r.error==="auth"?"":a.text;msg=(ERR[r.error]||"雲端錯誤："+esc(r.error))+"，請再試一次"}}
 
 /* ---------- 啟動 ---------- */
-function setFloor(i){F=FLOORS[i];zsel=null;zoneMode=false;sysOnly=null;$("sysSel").innerHTML='<option value="">全部系統</option>'+(F.systems||[]).map(x=>'<option>'+x+'</option>').join("");only=null;cur=null;$("bg").src=F.img;layout();fit();draw()}
+function setFloor(i){F=FLOORS[i];zsel=null;zoneMode=false;sysOnly=null;$("sysSel").innerHTML='<option value="">全部系統</option>'+(F.systems||[]).map(x=>'<option>'+x+'</option>').join("");only=null;cur=null;if(F.vec){$("bg").style.display="none";$("bg").removeAttribute("src")}else{$("bg").style.display="";$("bg").src=F.img}Vec.load(F);layout();fit();draw()}
 $("tabMap").onclick=()=>{$("tabMap").classList.add("on");$("tabSum").classList.remove("on");$("mapview").classList.add("on");$("sumview").classList.remove("on")};
 $("tabSum").onclick=()=>{$("tabSum").classList.add("on");$("tabMap").classList.remove("on");$("sumview").classList.add("on");$("mapview").classList.remove("on");drawSum()};
 $("btnTypes").onclick=()=>{drawTypes();$("types").classList.toggle("on")};
